@@ -87,13 +87,14 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 <div class="wrap">
 <div class="left">
 <div class="card c-sum">
+  <div class="seg" id="curseg" style="margin-bottom:12px;align-self:flex-start;display:inline-flex"><button data-c="TWD">NT$ 台幣</button><button data-c="JPY">¥ 日幣</button></div>
   <div class="month">
     <button id="prev" aria-label="上個月">‹</button>
     <b id="mlabel"></b>
     <button id="next" aria-label="下個月">›</button>
   </div>
   <div class="scoperow"><select id="scope" aria-label="範圍"></select><button class="mini" id="delproj" hidden>刪除專案</button></div>
-  <div class="total"><small>本月支出 NT$</small><span id="total">0</span></div>
+  <div class="total"><small id="tsym">本月支出 NT$</small><span id="total">0</span></div>
   <div class="sub" id="count"></div>
   <div class="sub" id="split"></div>
   <div class="cats" id="cats"></div>
@@ -169,11 +170,15 @@ const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+
 const fmt=n=>Math.round(n*100)/100===Math.round(n)?Math.round(n).toLocaleString():(Math.round(n*100)/100).toLocaleString();
 
 let allRows=[], entries=[], projects=[], scope="all", pay="cash", proj="", cur=today().slice(0,7), cat="餐飲", editing=null, store=null;
+const CURS={TWD:{sym:"NT$",name:"台幣"},JPY:{sym:"¥",name:"日幣"}};
+let curr=(()=>{try{return localStorage.getItem("expense_cur")==="JPY"?"JPY":"TWD"}catch(e){return "TWD"}})();
+const sym=()=>CURS[curr].sym;
+const ecur=e=>e.cur==="JPY"?"JPY":"TWD";
 const payName=p=>p==="card"?"信用卡":p==="cash"?"現金":"";
 const pname=id=>{const p=projects.find(x=>x.id===id);return p?p.name:""};
 const isProj=s=>s!=="all"&&s!=="daily";
 const defProj=()=>isProj(scope)&&pname(scope)?scope:"";
-function scoped(){return entries.filter(e=>scope==="all"?true:scope==="daily"?!pname(e.project):e.project===scope)}
+function scoped(){return entries.filter(e=>ecur(e)===curr&&(scope==="all"?true:scope==="daily"?!pname(e.project):e.project===scope))}
 
 function rowsFrom(snap){
   const out=[];
@@ -224,12 +229,12 @@ function renderTrend(){
   if(tmode==="m"){
     for(let i=-5;i<=0;i++){const m=shift(cur,i);items.push({key:m,label:Number(m.slice(5))+"月",v:byMonth[m]||0,on:m===cur,tip:monthLabel(m)})}
     const avg=items.reduce((s,x)=>s+x.v,0)/items.length;
-    sub="近 6 個月平均 NT$ "+fmt(avg)+" / 月(點長條可切換月份)";
+    sub="近 6 個月平均 "+sym()+" "+fmt(avg)+" / 月(點長條可切換月份)";
   }else{
     const [y,mo]=cur.split("-").map(Number),n=new Date(y,mo,0).getDate();
     let tot=0,mx=0,mxd=0;
     for(let d=1;d<=n;d++){const key=cur+"-"+pad(d),v=byDay[key]||0;tot+=v;if(v>mx){mx=v;mxd=d}items.push({key,label:String(d),v,on:true,showLabel:d===1||d%5===0,tip:mo+"/"+d})}
-    sub="日平均 NT$ "+fmt(tot/n)+(mx>0?"　最高單日 "+mo+"/"+mxd+"(NT$ "+fmt(mx)+")":"");
+    sub="日平均 "+sym()+" "+fmt(tot/n)+(mx>0?"　最高單日 "+mo+"/"+mxd+"("+sym()+" "+fmt(mx)+")":"");
   }
   const W=600,H=190,pb=26,pt=22,max=Math.max(1,...items.map(x=>x.v)),slot=W/items.length,bw=slot*(tmode==="m"?0.55:0.6);
   const NS="http://www.w3.org/2000/svg",svg=document.createElementNS(NS,"svg");
@@ -243,7 +248,7 @@ function renderTrend(){
     if(tmode==="m"&&it.v>0){const t=mk("text",{x:x+bw/2,y:H-pb-h-6,"text-anchor":"middle","font-size":14},short(it.v));t.style.fill="var(--ink)";g.appendChild(t)}
     if(tmode==="m"||it.showLabel){const t=mk("text",{x:slot*i+slot/2,y:H-7,"text-anchor":"middle","font-size":14},it.label);t.style.fill="var(--sub)";g.appendChild(t)}
     const hit=mk("rect",{x:slot*i,y:0,width:slot,height:H-pb,fill:"transparent"});
-    hit.appendChild(mk("title",{},it.tip+":NT$ "+fmt(it.v)));
+    hit.appendChild(mk("title",{},it.tip+":"+sym()+" "+fmt(it.v)));
     if(tmode==="m"){hit.style.cursor="pointer";hit.onclick=()=>{cur=it.key;render()}}
     g.appendChild(hit);svg.appendChild(g);
   });
@@ -254,14 +259,25 @@ function setSeg(){$("tm").className=tmode==="m"?"on":"";$("td").className=tmode=
 $("tm").onclick=()=>{tmode="m";setSeg();renderTrend()};
 $("td").onclick=()=>{tmode="d";setSeg();renderTrend()};
 
+function renderCur(){
+  document.querySelectorAll("#curseg button").forEach(b=>b.className=b.dataset.c===curr?"on":"");
+  $("tsym").textContent="本月支出 "+sym();
+  $("amt").placeholder="金額("+sym()+")";
+}
+document.querySelectorAll("#curseg button").forEach(b=>b.onclick=()=>{
+  curr=b.dataset.c;try{localStorage.setItem("expense_cur",curr)}catch(e){}
+  renderCur();render();
+});
+
 function render(){
+  renderCur();
   renderTrend();
   $("mlabel").textContent=monthLabel(cur);
   const list=scoped().filter(e=>(e.date||"").startsWith(cur)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
   const total=list.reduce((s,e)=>s+e.amount,0);
   $("total").textContent=fmt(total);
   const cumul=isProj(scope)?scoped().reduce((s,e)=>s+e.amount,0):0;
-  $("count").textContent=(list.length?("共 "+list.length+" 筆"):"")+(isProj(scope)?(list.length?"　":"")+"專案累計 NT$ "+fmt(cumul):"");
+  $("count").textContent=(list.length?("共 "+list.length+" 筆"):"")+(isProj(scope)?(list.length?"　":"")+"專案累計 "+sym()+" "+fmt(cumul):"");
   const sp={cash:0,card:0,none:0};list.forEach(e=>{sp[e.pay==="cash"||e.pay==="card"?e.pay:"none"]+=e.amount});
   $("split").textContent=list.length?("現金 "+fmt(sp.cash)+"　信用卡 "+fmt(sp.card)+(sp.none?"　未標記 "+fmt(sp.none):"")):"";
 
@@ -287,7 +303,7 @@ function render(){
     const h=document.createElement("div");h.className="day";
     const wd="日一二三四五六"[new Date(day+"T00:00:00").getDay()];
     const l=document.createElement("span");l.textContent=day.slice(5).replace("-","/")+"(週"+wd+")";
-    const r=document.createElement("span");r.textContent="NT$ "+fmt(items.reduce((s,e)=>s+e.amount,0));
+    const r=document.createElement("span");r.textContent=sym()+" "+fmt(items.reduce((s,e)=>s+e.amount,0));
     h.append(l,r);box.appendChild(h);
     items.forEach(e=>{
       const it=document.createElement("div");it.className="item";
@@ -372,7 +388,7 @@ $("save").onclick=()=>{
   if(!(amount>0)){$("amt").focus();return}
   const date=$("date").value||today();
   const old=entries.find(x=>x.id===editing);
-  const e={kind:"expense",id:editing||("e"+Date.now()),amount,cat,date,pay,project:pname(proj)?proj:"",memo:$("memo").value.trim(),ts:old?old.ts:Date.now()};
+  const e={kind:"expense",id:editing||("e"+Date.now()),amount,cur:curr,cat,date,pay,project:pname(proj)?proj:"",memo:$("memo").value.trim(),ts:old?old.ts:Date.now()};
   store.save(e);
   if(date.slice(0,7)!==cur)cur=date.slice(0,7);
   resetForm();
