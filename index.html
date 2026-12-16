@@ -101,7 +101,17 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
     <b id="mlabel"></b>
     <button id="next" aria-label="下個月">›</button>
   </div>
-  <div class="scoperow"><select id="scope" aria-label="範圍"></select><button class="mini" id="delproj" hidden>刪除專案</button></div>
+  <div class="scoperow" style="margin-bottom:8px"><select id="scope" aria-label="範圍"></select></div>
+  <div class="scoperow" style="flex-wrap:wrap">
+    <button class="mini" id="addproj">＋ 新增專案</button>
+    <button class="mini" id="renproj" hidden>重新命名</button>
+    <button class="mini" id="delproj" hidden>刪除專案</button>
+  </div>
+  <div class="fields" id="pedit" hidden style="margin:-4px 0 12px">
+    <input id="pname" type="text" placeholder="專案名稱(例:日本旅行)">
+    <button class="mini" id="pok" style="color:var(--accent);border-color:var(--accent)">確定</button>
+    <button class="mini" id="pcancel">取消</button>
+  </div>
   <div class="total"><small id="tsym">本月支出 NT$</small><span id="total">0</span></div>
   <div class="sub" id="count"></div>
   <div class="sub" id="split"></div>
@@ -114,11 +124,6 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
   <div class="chips" id="chips"></div>
   <div class="chips" id="paychips"></div>
   <select id="proj" aria-label="專案"></select>
-  <div class="fields" id="newproj" hidden style="margin:-2px 0 10px">
-    <input id="pname" type="text" placeholder="專案名稱(例:日本旅行)">
-    <button class="mini" id="padd" style="color:var(--accent);border-color:var(--accent)">建立</button>
-    <button class="mini" id="pcancel">取消</button>
-  </div>
   <div class="fields">
     <input id="date" type="date" style="flex:1">
     <input id="memo" type="text" placeholder="備註(選填)" style="flex:1.4">
@@ -177,7 +182,11 @@ const pad=n=>String(n).padStart(2,"0");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const fmt=n=>Math.round(n*100)/100===Math.round(n)?Math.round(n).toLocaleString():(Math.round(n*100)/100).toLocaleString();
 
-let allRows=[], entries=[], projects=[], scope="all", pay="cash", proj="", cur=today().slice(0,7), cat="餐飲", editing=null, store=null;
+const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+const remCat=()=>{const v=LS("expense_cat");return CATS.some(c=>c[0]===v)?v:"餐飲"};
+const remPay=()=>LS("expense_pay")==="card"?"card":"cash";
+let projReady=false;
+let allRows=[], entries=[], projects=[], scope=LS("expense_scope")||"all", pay=remPay(), proj=LS("expense_proj")||"", cur=today().slice(0,7), cat=remCat(), editing=null, store=null;
 const CURS={TWD:{sym:"NT$",name:"台幣"},JPY:{sym:"¥",name:"日幣"}};
 let curr=(()=>{try{return localStorage.getItem("expense_cur")==="JPY"?"JPY":"TWD"}catch(e){return "TWD"}})();
 const sym=()=>CURS[curr].sym;
@@ -206,7 +215,7 @@ function startStore(user){
   unsub=onSnapshot(col,snap=>{$("note").textContent="";applyRows(rowsFrom(snap))},err=>{$("note").textContent="資料讀取失敗:"+err.code});
 }
 function applyRows(rows){
-  allRows=rows;
+  projReady=true;allRows=rows;
   entries=rows.filter(r=>r.kind==="expense");
   projects=rows.filter(r=>r.kind==="project").sort((a,b)=>(a.created||0)-(b.created||0));
   renderScope();renderProj();render();
@@ -221,7 +230,7 @@ function renderChips(){
   CATS.forEach(([n])=>{
     const b=document.createElement("button");
     b.className="chip"+(n===cat?" on":"");b.textContent=n;
-    b.onclick=()=>{cat=n;renderChips()};
+    b.onclick=()=>{cat=n;if(!editing)LS("expense_cat",n);renderChips()};
     box.appendChild(b);
   });
 }
@@ -333,12 +342,12 @@ function renderPay(){
   const box=$("paychips");box.textContent="";
   [["cash","現金"],["card","信用卡"]].forEach(([v,t])=>{
     const b=document.createElement("button");b.className="chip"+(pay===v?" on":"");b.textContent=t;
-    b.onclick=()=>{pay=v;renderPay()};box.appendChild(b);
+    b.onclick=()=>{pay=v;if(!editing)LS("expense_pay",v);renderPay()};box.appendChild(b);
   });
 }
 function renderProj(){
   const s=$("proj");s.textContent="";
-  [["","日常"],...projects.map(p=>[p.id,"專案:"+p.name]),["__new","＋ 新增專案…"]].forEach(([v,t])=>{
+  [["","日常"],...projects.map(p=>[p.id,"專案:"+p.name])].forEach(([v,t])=>{
     const o=document.createElement("option");o.value=v;o.textContent=t;s.appendChild(o);
   });
   s.value=pname(proj)?proj:"";
@@ -348,24 +357,36 @@ function renderScope(){
   [["all","全部"],["daily","日常"],...projects.map(p=>[p.id,"專案:"+p.name])].forEach(([v,t])=>{
     const o=document.createElement("option");o.value=v;o.textContent=t;s.appendChild(o);
   });
-  if(isProj(scope)&&!pname(scope))scope="all";
-  s.value=scope;$("delproj").hidden=!isProj(scope);
+  if(projReady&&isProj(scope)&&!pname(scope)){scope="all";LS("expense_scope","all")}
+  s.value=scope;
+  $("renproj").hidden=!isProj(scope);$("delproj").hidden=!isProj(scope);
 }
-$("proj").onchange=()=>{
-  const v=$("proj").value;
-  if(v==="__new"){$("newproj").hidden=false;$("pname").focus()}
-  else{proj=v;$("newproj").hidden=true}
-};
-$("pcancel").onclick=()=>{$("newproj").hidden=true;$("pname").value="";renderProj()};
-$("padd").onclick=()=>{
+$("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj)};
+
+/* 專案管理:新增 / 重新命名 */
+let pmode=null;
+function openPedit(mode){pmode=mode;$("pname").value=mode==="ren"?pname(scope):"";$("pedit").hidden=false;$("pname").focus()}
+function closePedit(){pmode=null;$("pedit").hidden=true;$("pname").value=""}
+$("addproj").onclick=()=>openPedit("add");
+$("renproj").onclick=()=>openPedit("ren");
+$("pcancel").onclick=closePedit;
+$("pname").onkeydown=e=>{if(e.key==="Enter")$("pok").click()};
+$("pok").onclick=()=>{
   const name=$("pname").value.trim();if(!name){$("pname").focus();return}
-  const p={kind:"project",id:"p"+Date.now(),name,created:Date.now()};
-  store.save(p);projects.push(p);proj=p.id;
-  $("pname").value="";$("newproj").hidden=true;renderProj();renderScope();
+  if(pmode==="add"){
+    const p={kind:"project",id:"p"+Date.now(),name,created:Date.now()};
+    store.save(p);projects.push(p);
+    proj=p.id;LS("expense_proj",proj);scope=p.id;LS("expense_scope",scope);
+  }else if(pmode==="ren"){
+    const p=projects.find(x=>x.id===scope);
+    if(p){p.name=name;store.save({...p})}
+  }
+  closePedit();renderScope();renderProj();render();
 };
 $("scope").onchange=()=>{
-  scope=$("scope").value;
-  if(!editing){proj=defProj();renderProj()}
+  scope=$("scope").value;LS("expense_scope",scope);
+  closePedit();
+  if(!editing&&isProj(scope)&&pname(scope)){proj=scope;LS("expense_proj",proj);renderProj()}
   renderScope();render();
 };
 $("delproj").onclick=()=>{
@@ -376,14 +397,16 @@ $("delproj").onclick=()=>{
   entries.filter(e=>e.project===id).forEach(e=>{const n={...e,project:""};Object.assign(e,n);store.save(n)});
   store.remove(id);projects=projects.filter(p=>p.id!==id);
   delete b.dataset.s;b.textContent="刪除專案";b.classList.remove("warn");
-  scope="all";proj=defProj();renderScope();renderProj();render();
+  if(proj===id){proj="";LS("expense_proj","")}
+  scope="all";LS("expense_scope","all");closePedit();
+  renderScope();renderProj();render();
 };
 
 function resetForm(){
-  if(editing)proj=defProj();
+  if(editing){proj=LS("expense_proj")||"";cat=remCat();pay=remPay()}
   editing=null;if(!pay)pay="cash";$("amt").value="";$("memo").value="";$("date").value=today();
   $("formtitle").textContent="新增一筆";$("save").textContent="儲存";$("cancel").hidden=true;
-  renderPay();renderProj();
+  renderChips();renderPay();renderProj();
 }
 function startEdit(e){
   editing=e.id;cat=e.cat;pay=e.pay||"";proj=e.project||"";$("amt").value=e.amount;$("memo").value=e.memo||"";$("date").value=e.date;
