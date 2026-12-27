@@ -61,6 +61,19 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 .mini{background:none;border:1px solid var(--line);color:var(--sub);padding:9px 10px;border-radius:10px;font-size:13px;white-space:nowrap;cursor:pointer}
 .mini.warn{color:var(--danger);border-color:var(--danger)}
 .left{display:flex;flex-direction:column}
+input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit;-webkit-appearance:none;appearance:none}
+.qopt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin:8px 0 4px}
+.qopt input{width:18px;height:18px;margin:0}
+#pview{max-width:560px;margin:0 auto}
+.pvhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.pvhead h2{margin:0;font-size:20px}
+.prow{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.prow:first-child{border-top:0}
+.prow .pn{flex:1;min-width:0}
+.prow .pn b{font-size:16px}
+.prow.cur .pn b::after{content:" ✓";color:var(--accent)}
+.prow .pa{font-size:13px;color:var(--sub);margin-top:2px}
+.prow .mini{padding:7px 9px}
 .trendhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
 .trendhead h2{margin:0}
 .seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
@@ -92,6 +105,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 </div>
 <div id="app" hidden>
 <div class="topbar"><span id="who"></span><button class="mini" id="logout">登出</button></div>
+<div id="main">
 <div class="wrap">
 <div class="left">
 <div class="card c-sum">
@@ -101,17 +115,7 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
     <b id="mlabel"></b>
     <button id="next" aria-label="下個月">›</button>
   </div>
-  <div class="scoperow" style="margin-bottom:8px"><select id="scope" aria-label="範圍"></select></div>
-  <div class="scoperow" style="flex-wrap:wrap">
-    <button class="mini" id="addproj">＋ 新增專案</button>
-    <button class="mini" id="renproj" hidden>重新命名</button>
-    <button class="mini" id="delproj" hidden>刪除專案</button>
-  </div>
-  <div class="fields" id="pedit" hidden style="margin:-4px 0 12px">
-    <input id="pname" type="text" placeholder="專案名稱(例:日本旅行)">
-    <button class="mini" id="pok" style="color:var(--accent);border-color:var(--accent)">確定</button>
-    <button class="mini" id="pcancel">取消</button>
-  </div>
+  <div class="scoperow"><select id="scope" aria-label="範圍"></select><button class="mini" id="pbtn">專案管理 ›</button></div>
   <div class="total"><small id="tsym">本月支出 NT$</small><span id="total">0</span></div>
   <div class="sub" id="count"></div>
   <div class="sub" id="split"></div>
@@ -143,7 +147,10 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 </div>
 <div class="right">
 <div class="card c-list">
-  <h2>明細</h2>
+  <h2 id="listtitle">明細</h2>
+  <input id="q" type="search" placeholder="搜尋備註或分類(搜全部月份)">
+  <label class="qopt"><input type="checkbox" id="qscope">只搜目前範圍(上方選的專案)</label>
+  <div class="sub" id="qsum" style="margin-bottom:6px"></div>
   <div id="list"></div>
 </div>
 <div class="card c-backup" id="backup">
@@ -155,6 +162,20 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
   <textarea id="bin" rows="4" placeholder="在這裡貼上備份文字"></textarea>
   <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="mini" id="bimp">匯入</button><span class="sub" id="bmsg"></span></div>
 </div>
+</div>
+</div>
+</div>
+<div id="pview" hidden>
+  <div class="pvhead"><button class="mini" id="pback">‹ 返回</button><h2>專案</h2></div>
+  <div class="card">
+    <h2>新增專案</h2>
+    <div class="fields"><input id="pnew" type="text" placeholder="專案名稱(例:日本旅行)"><button class="mini" id="padd2" style="color:var(--accent);border-color:var(--accent)">新增</button></div>
+  </div>
+  <div class="card">
+    <h2>全部專案</h2>
+    <div class="sub" style="margin:-4px 0 6px">點一個專案切換過去;金額是該專案的累計。</div>
+    <div id="plist"></div>
+  </div>
 </div>
 </div>
 <div class="note" id="note"></div>
@@ -185,7 +206,7 @@ const fmt=n=>Math.round(n*100)/100===Math.round(n)?Math.round(n).toLocaleString(
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const remCat=()=>{const v=LS("expense_cat");return CATS.some(c=>c[0]===v)?v:"餐飲"};
 const remPay=()=>LS("expense_pay")==="card"?"card":"cash";
-let projReady=false;
+let projReady=false, lastList=[];
 let allRows=[], entries=[], projects=[], scope=LS("expense_scope")||"all", pay=remPay(), proj=LS("expense_proj")||"", cur=today().slice(0,7), cat=remCat(), editing=null, store=null;
 const CURS={TWD:{sym:"NT$",name:"台幣"},JPY:{sym:"¥",name:"日幣"}};
 let curr=(()=>{try{return localStorage.getItem("expense_cur")==="JPY"?"JPY":"TWD"}catch(e){return "TWD"}})();
@@ -287,6 +308,7 @@ document.querySelectorAll("#curseg button").forEach(b=>b.onclick=()=>{
 });
 
 function render(){
+  if(!$("pview").hidden)renderProjects();
   renderCur();
   renderTrend();
   $("mlabel").textContent=monthLabel(cur);
@@ -311,15 +333,27 @@ function render(){
     r.append(nm,bar,am);cbox.appendChild(r);
   });
 
-  // 明細(依日期分組)
+  lastList=list;
+  renderDetail(list);
+}
+
+function renderDetail(monthList){
+  const q=$("q").value.trim().toLowerCase(),searching=q.length>0;
+  $("listtitle").textContent=searching?"搜尋結果":"明細";
+  let list=monthList;
+  if(searching){
+    const base=$("qscope").checked?scoped():entries.filter(e=>ecur(e)===curr);
+    list=base.filter(e=>((e.memo||"")+" "+(e.cat||"")).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
+    $("qsum").textContent="共 "+list.length+" 筆　合計 "+sym()+" "+fmt(list.reduce((s,e)=>s+e.amount,0));
+  }else $("qsum").textContent="";
   const box=$("list");box.textContent="";
-  if(!list.length){const d=document.createElement("div");d.className="empty";d.textContent="這個月還沒有紀錄";box.appendChild(d);return}
+  if(!list.length){const d=document.createElement("div");d.className="empty";d.textContent=searching?"找不到符合的帳目":"這個月還沒有紀錄";box.appendChild(d);return}
   const days=[...new Set(list.map(e=>e.date))];
   days.forEach(day=>{
     const items=list.filter(e=>e.date===day);
     const h=document.createElement("div");h.className="day";
     const wd="日一二三四五六"[new Date(day+"T00:00:00").getDay()];
-    const l=document.createElement("span");l.textContent=day.slice(5).replace("-","/")+"(週"+wd+")";
+    const l=document.createElement("span");l.textContent=(searching?day.replace(/-/g,"/"):day.slice(5).replace("-","/"))+"(週"+wd+")";
     const r=document.createElement("span");r.textContent=sym()+" "+fmt(items.reduce((s,e)=>s+e.amount,0));
     h.append(l,r);box.appendChild(h);
     items.forEach(e=>{
@@ -327,16 +361,22 @@ function render(){
       const dot=document.createElement("span");dot.className="dot";dot.style.background=color(e.cat);
       const t=document.createElement("div");t.className="t";
       const a1=document.createElement("div");a1.textContent=e.cat;
-      const a2=document.createElement("div");a2.textContent=[payName(e.pay),(scope==="all"?pname(e.project):""),e.memo].filter(Boolean).join(" · ");
+      const a2=document.createElement("div");a2.textContent=[payName(e.pay),((scope==="all"||searching)?pname(e.project):""),e.memo].filter(Boolean).join(" · ");
       t.append(a1,a2);
       const a=document.createElement("span");a.className="a";a.textContent=fmt(e.amount);
       const x=document.createElement("button");x.className="del";x.textContent="×";x.setAttribute("aria-label","刪除");
       x.onclick=ev=>{ev.stopPropagation();if(x.dataset.s){store.remove(e.id);if(editing===e.id)resetForm()}else{x.dataset.s=1;x.textContent="確定?";x.style.color="var(--danger)";x.style.fontSize="13px";setTimeout(()=>{delete x.dataset.s;x.textContent="×";x.style.color="";x.style.fontSize=""},2500)}};
-      it.onclick=()=>startEdit(e);
+      it.onclick=()=>{
+        const m=(e.date||"").slice(0,7);
+        if(searching&&m&&m!==cur){cur=m;render()}
+        startEdit(e);
+      };
       it.append(dot,t,a,x);box.appendChild(it);
     });
   });
 }
+$("q").oninput=()=>renderDetail(lastList);
+$("qscope").onchange=()=>renderDetail(lastList);
 
 function renderPay(){
   const box=$("paychips");box.textContent="";
@@ -359,47 +399,86 @@ function renderScope(){
   });
   if(projReady&&isProj(scope)&&!pname(scope)){scope="all";LS("expense_scope","all")}
   s.value=scope;
-  $("renproj").hidden=!isProj(scope);$("delproj").hidden=!isProj(scope);
 }
 $("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj)};
 
-/* 專案管理:新增 / 重新命名 */
-let pmode=null;
-function openPedit(mode){pmode=mode;$("pname").value=mode==="ren"?pname(scope):"";$("pedit").hidden=false;$("pname").focus()}
-function closePedit(){pmode=null;$("pedit").hidden=true;$("pname").value=""}
-$("addproj").onclick=()=>openPedit("add");
-$("renproj").onclick=()=>openPedit("ren");
-$("pcancel").onclick=closePedit;
-$("pname").onkeydown=e=>{if(e.key==="Enter")$("pok").click()};
-$("pok").onclick=()=>{
-  const name=$("pname").value.trim();if(!name){$("pname").focus();return}
-  if(pmode==="add"){
-    const p={kind:"project",id:"p"+Date.now(),name,created:Date.now()};
-    store.save(p);projects.push(p);
-    proj=p.id;LS("expense_proj",proj);scope=p.id;LS("expense_scope",scope);
-  }else if(pmode==="ren"){
-    const p=projects.find(x=>x.id===scope);
-    if(p){p.name=name;store.save({...p})}
-  }
-  closePedit();renderScope();renderProj();render();
+/* 專案畫面 */
+let pushed=false,renamingId=null,delArm=null,delTimer=null;
+function showProjects(on){
+  $("main").hidden=on;$("pview").hidden=!on;
+  if(on){renamingId=null;delArm=null;renderProjects();window.scrollTo(0,0)}
+}
+window.addEventListener("hashchange",()=>showProjects(location.hash==="#projects"));
+$("pbtn").onclick=()=>{pushed=true;location.hash="projects"};
+$("pback").onclick=()=>{
+  if(pushed){pushed=false;history.back()}
+  else{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}showProjects(false)}
 };
-$("scope").onchange=()=>{
-  scope=$("scope").value;LS("expense_scope",scope);
-  closePedit();
-  if(!editing&&isProj(scope)&&pname(scope)){proj=scope;LS("expense_proj",proj);renderProj()}
+function pSums(id){
+  const r={TWD:0,JPY:0};
+  entries.forEach(e=>{if(id==="all"||(id==="daily"?!pname(e.project):e.project===id))r[ecur(e)]+=e.amount});
+  return r;
+}
+const pAmt=r=>{const a=[];if(r.JPY)a.push("¥ "+fmt(r.JPY));if(r.TWD)a.push("NT$ "+fmt(r.TWD));return a.join(" · ")||"尚無帳目"};
+function choose(id){
+  scope=id;LS("expense_scope",scope);
+  if(isProj(id)&&pname(id)){proj=id;LS("expense_proj",proj);renderProj()}
   renderScope();render();
-};
-$("delproj").onclick=()=>{
-  const b=$("delproj");
-  if(!b.dataset.s){b.dataset.s=1;b.textContent="確定?帳目會回到日常";b.classList.add("warn");
-    setTimeout(()=>{delete b.dataset.s;b.textContent="刪除專案";b.classList.remove("warn")},3000);return}
-  const id=scope;
+  $("pback").click();
+}
+function renderProjects(){
+  const box=$("plist");box.textContent="";
+  const rows=[{id:"all",name:"全部",fixed:1},{id:"daily",name:"日常",fixed:1},...projects.map(p=>({id:p.id,name:p.name}))];
+  rows.forEach(r=>{
+    const row=document.createElement("div");row.className="prow"+(scope===r.id?" cur":"");
+    const pn=document.createElement("div");pn.className="pn";
+    if(renamingId===r.id){
+      const inp=document.createElement("input");inp.type="text";inp.value=r.name;
+      inp.onclick=ev=>ev.stopPropagation();
+      const ok=()=>{const n=inp.value.trim();if(!n){inp.focus();return}const p=projects.find(x=>x.id===r.id);if(p){p.name=n;store.save({...p})}renamingId=null;renderScope();renderProj();render();renderProjects()};
+      inp.onkeydown=ev=>{if(ev.key==="Enter")ok()};
+      pn.appendChild(inp);row.appendChild(pn);
+      const b1=document.createElement("button");b1.className="mini";b1.textContent="確定";b1.style.color="var(--accent)";b1.onclick=ev=>{ev.stopPropagation();ok()};
+      const b2=document.createElement("button");b2.className="mini";b2.textContent="取消";b2.onclick=ev=>{ev.stopPropagation();renamingId=null;renderProjects()};
+      row.append(b1,b2);box.appendChild(row);setTimeout(()=>inp.focus(),0);return;
+    }
+    const nm=document.createElement("b");nm.textContent=r.name;
+    const am=document.createElement("div");am.className="pa";am.textContent=pAmt(pSums(r.id));
+    pn.append(nm,am);row.appendChild(pn);
+    if(!r.fixed){
+      const b1=document.createElement("button");b1.className="mini";b1.textContent="改名";
+      b1.onclick=ev=>{ev.stopPropagation();renamingId=r.id;delArm=null;renderProjects()};
+      const b2=document.createElement("button");b2.className="mini";
+      const armed=delArm===r.id;b2.textContent=armed?"確定刪除?":"刪除";if(armed)b2.classList.add("warn");
+      b2.onclick=ev=>{
+        ev.stopPropagation();
+        if(!armed){delArm=r.id;clearTimeout(delTimer);delTimer=setTimeout(()=>{delArm=null;renderProjects()},3000);renderProjects();return}
+        clearTimeout(delTimer);delArm=null;deleteProject(r.id);
+      };
+      row.append(b1,b2);
+    }
+    row.onclick=()=>choose(r.id);
+    box.appendChild(row);
+  });
+}
+function deleteProject(id){
   entries.filter(e=>e.project===id).forEach(e=>{const n={...e,project:""};Object.assign(e,n);store.save(n)});
   store.remove(id);projects=projects.filter(p=>p.id!==id);
-  delete b.dataset.s;b.textContent="刪除專案";b.classList.remove("warn");
   if(proj===id){proj="";LS("expense_proj","")}
-  scope="all";LS("expense_scope","all");closePedit();
-  renderScope();renderProj();render();
+  if(scope===id){scope="all";LS("expense_scope","all")}
+  renderScope();renderProj();render();renderProjects();
+}
+$("padd2").onclick=()=>{
+  const name=$("pnew").value.trim();if(!name){$("pnew").focus();return}
+  const p={kind:"project",id:"p"+Date.now(),name,created:Date.now()};
+  store.save(p);projects.push(p);$("pnew").value="";
+  renderScope();renderProj();render();renderProjects();
+};
+$("pnew").onkeydown=e=>{if(e.key==="Enter")$("padd2").click()};
+$("scope").onchange=()=>{
+  scope=$("scope").value;LS("expense_scope",scope);
+  if(!editing&&isProj(scope)&&pname(scope)){proj=scope;LS("expense_proj",proj);renderProj()}
+  renderScope();render();
 };
 
 function resetForm(){
@@ -435,6 +514,7 @@ $("bexp").onclick=async()=>{
   catch(e){$("bexp").textContent="請在下方文字框全選後複製"}
 };
 renderChips();renderScope();resetForm();render();
+showProjects(location.hash==="#projects");
 $("bimp").onclick=async()=>{
   if(!curCol)return;
   let data;try{data=JSON.parse($("bin").value)}catch(e){$("bmsg").textContent="格式不正確,請貼上完整的備份文字";return}
