@@ -61,10 +61,31 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 .mini{background:none;border:1px solid var(--line);color:var(--sub);padding:9px 10px;border-radius:10px;font-size:13px;white-space:nowrap;cursor:pointer}
 .mini.warn{color:var(--danger);border-color:var(--danger)}
 .left{display:flex;flex-direction:column}
+button,.chip,.mini,.item,.prow,select,.seg button,label{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,.chip,.mini,.btn{transition:transform .09s ease,opacity .09s ease,background-color .12s ease}
+button:active,.chip:active,.mini:active,.btn:active{transform:scale(.95);opacity:.8}
+.item{transition:background-color .12s ease,opacity .2s ease,transform .2s ease}
+.prow{transition:background-color .12s ease}
+.item:active,.prow:active{background:rgba(127,127,127,.12)}
+@media (prefers-reduced-motion:reduce){button,.chip,.mini,.btn{transition:none}button:active,.chip:active,.mini:active,.btn:active{transform:none}}
 input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit;-webkit-appearance:none;appearance:none}
 .qopt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin:8px 0 4px}
 .qopt input{width:18px;height:18px;margin:0}
-#pview{max-width:560px;margin:0 auto}
+#pview{position:fixed;inset:0;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding:16px 14px 80px;visibility:hidden;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
+#pview.open{visibility:visible;transform:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.pvin{max-width:560px;margin:0 auto}
+#main{transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
+#main.back{transform:translateX(-18%);opacity:.35}
+@keyframes popin{from{opacity:0;transform:scale(.92) translateY(-8px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes growx{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes growy{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.item.new{animation:popin .32s cubic-bezier(.2,.9,.3,1.2)}
+.fadein{animation:fadein .25s ease-out}
+.cats .bar i.grow{transform-origin:left center;animation:growx .45s cubic-bezier(.2,.8,.2,1)}
+svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .45s cubic-bezier(.2,.8,.2,1)}
+.item.out{opacity:0;transform:translateX(-28px)}
+@media (prefers-reduced-motion:reduce){#pview,#main,#pview.open{transition:none}.item.new,.fadein,.cats .bar i.grow,svg rect.grow{animation:none}.item.out{transform:none}}
 .pvhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .pvhead h2{margin:0;font-size:20px}
 .prow{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
@@ -162,10 +183,14 @@ input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);bor
   <textarea id="bin" rows="4" placeholder="在這裡貼上備份文字"></textarea>
   <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="mini" id="bimp">匯入</button><span class="sub" id="bmsg"></span></div>
 </div>
+<div class="card c-settings">
+  <h2>設定</h2>
+  <label class="qopt" style="margin:0"><input type="checkbox" id="hapt">按下按鈕時的觸覺回饋(震動)</label>
 </div>
 </div>
 </div>
-<div id="pview" hidden>
+</div>
+<div id="pview" aria-hidden="true"><div class="pvin">
   <div class="pvhead"><button class="mini" id="pback">‹ 返回</button><h2>專案</h2></div>
   <div class="card">
     <h2>新增專案</h2>
@@ -176,6 +201,7 @@ input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);bor
     <div class="sub" style="margin:-4px 0 6px">點一個專案切換過去;金額是該專案的累計。</div>
     <div id="plist"></div>
   </div>
+</div>
 </div>
 </div>
 <div class="note" id="note"></div>
@@ -206,7 +232,7 @@ const fmt=n=>Math.round(n*100)/100===Math.round(n)?Math.round(n).toLocaleString(
 const LS=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 const remCat=()=>{const v=LS("expense_cat");return CATS.some(c=>c[0]===v)?v:"餐飲"};
 const remPay=()=>LS("expense_pay")==="card"?"card":"cash";
-let projReady=false, lastList=[];
+let projReady=false, lastList=[], lastKey="", justAdded=null;
 let allRows=[], entries=[], projects=[], scope=LS("expense_scope")||"all", pay=remPay(), proj=LS("expense_proj")||"", cur=today().slice(0,7), cat=remCat(), editing=null, store=null;
 const CURS={TWD:{sym:"NT$",name:"台幣"},JPY:{sym:"¥",name:"日幣"}};
 let curr=(()=>{try{return localStorage.getItem("expense_cur")==="JPY"?"JPY":"TWD"}catch(e){return "TWD"}})();
@@ -259,7 +285,7 @@ function renderChips(){
 /* ---------- 趨勢圖 ---------- */
 let tmode="m";
 const short=n=>n>=10000?(n/10000).toFixed(1).replace(/\.0$/,"")+"萬":String(Math.round(n));
-function renderTrend(){
+function renderTrend(anim){
   const box=$("trend");box.textContent="";
   const byDay={},byMonth={};
   scoped().forEach(e=>{if(!e.date)return;byDay[e.date]=(byDay[e.date]||0)+e.amount;const m=e.date.slice(0,7);byMonth[m]=(byMonth[m]||0)+e.amount});
@@ -282,7 +308,7 @@ function renderTrend(){
   items.forEach((it,i)=>{
     const x=slot*i+(slot-bw)/2,h=(it.v/max)*(H-pb-pt);
     const g=mk("g",{});
-    if(it.v>0){const r=mk("rect",{x,y:H-pb-h,width:bw,height:h,rx:3});r.style.fill="var(--accent)";r.style.opacity=it.on?1:.35;g.appendChild(r)}
+    if(it.v>0){const r=mk("rect",{x,y:H-pb-h,width:bw,height:h,rx:3});r.style.fill="var(--accent)";r.style.opacity=it.on?1:.35;if(anim)r.classList.add("grow");g.appendChild(r)}
     if(tmode==="m"&&it.v>0){const t=mk("text",{x:x+bw/2,y:H-pb-h-6,"text-anchor":"middle","font-size":14},short(it.v));t.style.fill="var(--ink)";g.appendChild(t)}
     if(tmode==="m"||it.showLabel){const t=mk("text",{x:slot*i+slot/2,y:H-7,"text-anchor":"middle","font-size":14},it.label);t.style.fill="var(--sub)";g.appendChild(t)}
     const hit=mk("rect",{x:slot*i,y:0,width:slot,height:H-pb,fill:"transparent"});
@@ -294,8 +320,8 @@ function renderTrend(){
   $("trendsub").textContent=sub;
 }
 function setSeg(){$("tm").className=tmode==="m"?"on":"";$("td").className=tmode==="d"?"on":""}
-$("tm").onclick=()=>{tmode="m";setSeg();renderTrend()};
-$("td").onclick=()=>{tmode="d";setSeg();renderTrend()};
+$("tm").onclick=()=>{tmode="m";setSeg();renderTrend(true)};
+$("td").onclick=()=>{tmode="d";setSeg();renderTrend(true)};
 
 function renderCur(){
   document.querySelectorAll("#curseg button").forEach(b=>b.className=b.dataset.c===curr?"on":"");
@@ -308,9 +334,10 @@ document.querySelectorAll("#curseg button").forEach(b=>b.onclick=()=>{
 });
 
 function render(){
-  if(!$("pview").hidden)renderProjects();
+  if(pvOpen())renderProjects();
   renderCur();
-  renderTrend();
+  const animKey=[cur,curr,scope,tmode,entries.length?1:0].join("|"),animate=animKey!==lastKey;lastKey=animKey;
+  renderTrend(animate);
   $("mlabel").textContent=monthLabel(cur);
   const list=scoped().filter(e=>(e.date||"").startsWith(cur)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
   const total=list.reduce((s,e)=>s+e.amount,0);
@@ -328,13 +355,14 @@ function render(){
     const r=document.createElement("div");r.className="row";
     const nm=document.createElement("span");nm.className="name";nm.textContent=n;
     const bar=document.createElement("span");bar.className="bar";
-    const i=document.createElement("i");i.style.width=(v/total*100)+"%";i.style.background=color(n);bar.appendChild(i);
+    const i=document.createElement("i");if(animate)i.className="grow";i.style.width=(v/total*100)+"%";i.style.background=color(n);bar.appendChild(i);
     const am=document.createElement("span");am.className="amt";am.textContent=fmt(v);
     r.append(nm,bar,am);cbox.appendChild(r);
   });
 
   lastList=list;
   renderDetail(list);
+  for(const id of ["list","cats"]){const el=$(id);el.classList.remove("fadein");if(animate){void el.offsetWidth;el.classList.add("fadein")}}
 }
 
 function renderDetail(monthList){
@@ -357,7 +385,7 @@ function renderDetail(monthList){
     const r=document.createElement("span");r.textContent=sym()+" "+fmt(items.reduce((s,e)=>s+e.amount,0));
     h.append(l,r);box.appendChild(h);
     items.forEach(e=>{
-      const it=document.createElement("div");it.className="item";
+      const it=document.createElement("div");it.className="item"+(e.id===justAdded?" new":"");if(e.id===justAdded)justAdded=null;
       const dot=document.createElement("span");dot.className="dot";dot.style.background=color(e.cat);
       const t=document.createElement("div");t.className="t";
       const a1=document.createElement("div");a1.textContent=e.cat;
@@ -365,7 +393,7 @@ function renderDetail(monthList){
       t.append(a1,a2);
       const a=document.createElement("span");a.className="a";a.textContent=fmt(e.amount);
       const x=document.createElement("button");x.className="del";x.textContent="×";x.setAttribute("aria-label","刪除");
-      x.onclick=ev=>{ev.stopPropagation();if(x.dataset.s){store.remove(e.id);if(editing===e.id)resetForm()}else{x.dataset.s=1;x.textContent="確定?";x.style.color="var(--danger)";x.style.fontSize="13px";setTimeout(()=>{delete x.dataset.s;x.textContent="×";x.style.color="";x.style.fontSize=""},2500)}};
+      x.onclick=ev=>{ev.stopPropagation();if(x.dataset.s){it.classList.add("out");setTimeout(()=>{store.remove(e.id);if(editing===e.id)resetForm()},200)}else{x.dataset.s=1;x.textContent="確定?";x.style.color="var(--danger)";x.style.fontSize="13px";setTimeout(()=>{delete x.dataset.s;x.textContent="×";x.style.color="";x.style.fontSize=""},2500)}};
       it.onclick=()=>{
         const m=(e.date||"").slice(0,7);
         if(searching&&m&&m!==cur){cur=m;render()}
@@ -404,9 +432,14 @@ $("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj)};
 
 /* 專案畫面 */
 let pushed=false,renamingId=null,delArm=null,delTimer=null;
+const pvOpen=()=>$("pview").classList.contains("open");
 function showProjects(on){
-  $("main").hidden=on;$("pview").hidden=!on;
-  if(on){renamingId=null;delArm=null;renderProjects();window.scrollTo(0,0)}
+  const pv=$("pview");
+  if(on){renamingId=null;delArm=null;renderProjects();pv.inert=false;pv.scrollTop=0}
+  else pv.inert=true;
+  pv.classList.toggle("open",on);pv.setAttribute("aria-hidden",on?"false":"true");
+  $("main").classList.toggle("back",on);
+  document.body.style.overflow=on?"hidden":"";
 }
 window.addEventListener("hashchange",()=>showProjects(location.hash==="#projects"));
 $("pbtn").onclick=()=>{pushed=true;location.hash="projects"};
@@ -499,6 +532,7 @@ $("save").onclick=()=>{
   const date=$("date").value||today();
   const old=entries.find(x=>x.id===editing);
   const e={kind:"expense",id:editing||("e"+Date.now()),amount,cur:curr,cat,date,pay,project:pname(proj)?proj:"",memo:$("memo").value.trim(),ts:old?old.ts:Date.now()};
+  if(!old){justAdded=e.id;setTimeout(()=>{if(justAdded===e.id)justAdded=null},3000)}
   store.save(e);
   if(date.slice(0,7)!==cur)cur=date.slice(0,7);
   resetForm();
@@ -513,7 +547,27 @@ $("bexp").onclick=async()=>{
   try{await navigator.clipboard.writeText(txt);$("bexp").textContent="已複製 ✓"}
   catch(e){$("bexp").textContent="請在下方文字框全選後複製"}
 };
+/* 觸覺回饋:Android 用震動 API;iPhone Safari 用隱藏開關的取巧做法(iPad 沒有震動馬達) */
+const hx=(()=>{
+  try{
+    const l=document.createElement("label");l.setAttribute("aria-hidden","true");l.style.display="none";
+    const i=document.createElement("input");i.type="checkbox";i.setAttribute("switch","");l.appendChild(i);
+    document.head.appendChild(l);return l;
+  }catch(e){return null}
+})();
+let hapticOn=LS("expense_haptic")!=="off";
+function haptic(){
+  if(!hapticOn)return;
+  try{if(navigator.vibrate){navigator.vibrate(12);return}}catch(e){}
+  try{if(hx)hx.click()}catch(e){}
+}
+$("hapt").checked=hapticOn;
+$("hapt").onchange=()=>{hapticOn=$("hapt").checked;LS("expense_haptic",hapticOn?"on":"off");if(hapticOn)haptic()};
+document.addEventListener("click",e=>{
+  if(e.target.closest&&e.target.closest("button,.chip,.item,.prow,.seg button"))haptic();
+},true);
 renderChips();renderScope();resetForm();render();
+$("pview").inert=true;
 showProjects(location.hash==="#projects");
 $("bimp").onclick=async()=>{
   if(!curCol)return;
