@@ -61,6 +61,8 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 .mini{background:none;border:1px solid var(--line);color:var(--sub);padding:9px 10px;border-radius:10px;font-size:13px;white-space:nowrap;cursor:pointer}
 .mini.warn{color:var(--danger);border-color:var(--danger)}
 .left{display:flex;flex-direction:column}
+.rec{font-size:13px;color:var(--accent);font-weight:600;margin:-4px 0 10px}
+.fcur{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);margin:0 0 10px}
 .pb{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
 .pb .h{font-size:12px;color:var(--sub);margin-bottom:2px}
 .pb .r{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0}
@@ -152,9 +154,11 @@ svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .
 
 <div class="card c-form" id="formcard">
   <h2 id="formtitle">新增一筆</h2>
+  <div class="rec" id="rec"></div>
   <input id="amt" type="number" inputmode="decimal" placeholder="金額" min="0">
   <div class="chips" id="chips"></div>
   <div class="chips" id="paychips"></div>
+  <div class="fcur" id="fcurrow" style="display:none">幣別<div class="seg" id="fcurseg"><button data-c="TWD">NT$ 台幣</button><button data-c="JPY">¥ 日幣</button></div></div>
   <select id="proj" aria-label="專案"></select>
   <div class="fields">
     <input id="date" type="date" style="flex:1">
@@ -256,8 +260,17 @@ const inScope=e=>scope==="all"?true:scope==="daily"?!pname(e.project):e.project=
 function scoped(){return entries.filter(e=>ecur(e)===curr&&inScope(e))}
 const pcur=id=>{const p=projects.find(x=>x.id===id);return p&&p.cur==="JPY"?"JPY":"TWD"};
 const scopeCur=()=>isProj(scope)&&pname(scope)?pcur(scope):"TWD";
-const formCur=()=>pname(proj)?pcur(proj):"TWD";
-function syncCur(){if(!projReady)return;if(curKey!==scope){curKey=scope;curr=scopeCur()}}
+let fcurUser=null,pKey=null;
+const defFcur=()=>{if(!pname(proj))return "TWD";if(isProj(scope)&&scope===proj)return curr;return pcur(proj)};
+const formCur=()=>pname(proj)?(fcurUser||defFcur()):(editing&&fcurUser?fcurUser:"TWD");
+function syncProj(){
+  if(!projReady||editing)return;
+  if(scope==="daily"){proj="";LS("expense_proj","")}
+  else if(isProj(scope)&&pname(scope)){proj=scope;LS("expense_proj",scope)}
+  else if(pKey!==scope){const v=LS("expense_proj")||"";proj=pname(v)?v:""}
+  pKey=scope;
+}
+function syncCur(){if(!projReady)return;if(curKey!==scope){curKey=scope;curr=scopeCur();fcurUser=null}}
 function fixProjects(){
   if(!projReady)return;
   projects.forEach(p=>{
@@ -363,9 +376,18 @@ function renderCur(){
   document.querySelectorAll("#curseg button").forEach(b=>b.className=b.dataset.c===curr?"on":"");
   $("tsym").textContent="本月支出 "+sym();
   $("amt").placeholder="金額("+CURS[formCur()].sym+")";
+  renderRec();
 }
+function renderRec(){
+  const hasP=!!pname(proj),fc=formCur(),showFc=hasP||(editing&&fc==="JPY");
+  $("proj").style.display=(scope!=="all"&&!editing)?"none":"";
+  $("rec").textContent="記到:"+(hasP?pname(proj):"日常")+" · "+CURS[fc].name;
+  $("fcurrow").style.display=showFc?"flex":"none";
+  document.querySelectorAll("#fcurseg button").forEach(b=>b.className=b.dataset.c===fc?"on":"");
+}
+document.querySelectorAll("#fcurseg button").forEach(b=>b.onclick=()=>{fcurUser=b.dataset.c;renderCur()});
 document.querySelectorAll("#curseg button").forEach(b=>b.onclick=()=>{
-  curr=b.dataset.c;
+  curr=b.dataset.c;fcurUser=null;
   renderCur();render();
 });
 document.querySelectorAll("#pcurseg button").forEach(b=>b.onclick=()=>{
@@ -488,9 +510,11 @@ function renderScope(){
   });
   if(projReady&&isProj(scope)&&!pname(scope)){scope="all";LS("expense_scope","all")}
   syncCur();
+  syncProj();
   s.value=scope;
+  renderProj();
 }
-$("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj);renderCur()};
+$("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj);fcurUser=null;renderCur()};
 
 /* 專案畫面 */
 let pushed=false,renamingId=null,delArm=null,delTimer=null;
@@ -578,15 +602,15 @@ $("scope").onchange=()=>{
 };
 
 function resetForm(){
-  if(editing){proj=LS("expense_proj")||"";cat=remCat();pay=remPay()}
-  editing=null;if(!pay)pay="cash";$("amt").value="";$("memo").value="";$("date").value=today();
+  if(editing){const v=LS("expense_proj")||"";proj=pname(v)?v:"";cat=remCat();pay=remPay()}
+  editing=null;fcurUser=null;syncProj();if(!pay)pay="cash";$("amt").value="";$("memo").value="";$("date").value=today();
   $("formtitle").textContent="新增一筆";$("save").textContent="儲存";$("cancel").hidden=true;
-  renderChips();renderPay();renderProj();
+  renderChips();renderPay();renderProj();renderCur();
 }
 function startEdit(e){
-  editing=e.id;cat=e.cat;pay=e.pay||"";proj=e.project||"";$("amt").value=e.amount;$("memo").value=e.memo||"";$("date").value=e.date;
+  editing=e.id;cat=e.cat;pay=e.pay||"";proj=e.project||"";fcurUser=ecur(e);$("amt").value=e.amount;$("memo").value=e.memo||"";$("date").value=e.date;
   $("formtitle").textContent="編輯紀錄";$("save").textContent="更新";$("cancel").hidden=false;
-  renderChips();renderPay();renderProj();$("formcard").scrollIntoView({behavior:"smooth",block:"start"});
+  renderChips();renderPay();renderProj();renderCur();$("formcard").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
 $("save").onclick=()=>{
