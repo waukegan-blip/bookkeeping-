@@ -61,6 +61,24 @@ textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px
 .mini{background:none;border:1px solid var(--line);color:var(--sub);padding:9px 10px;border-radius:10px;font-size:13px;white-space:nowrap;cursor:pointer}
 .mini.warn{color:var(--danger);border-color:var(--danger)}
 .left{display:flex;flex-direction:column}
+.mtotal{text-align:center;font-size:14px;color:var(--sub);margin-top:8px}
+.btnrow .mini{flex:1}
+.qrow2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0}
+#printarea{display:none}
+@media print{
+  html,body{background:#fff!important;color:#000!important}
+  body{padding:0!important;margin:0!important;max-width:none!important}
+  #app,#main,.sheet,#login,.note,.topbar{display:none!important}
+  #printarea{display:block!important;color:#000;font-size:11pt;font-family:-apple-system,"Noto Sans TC","PingFang TC",sans-serif}
+  #printarea h1{font-size:18pt;margin:0 0 4px}
+  #printarea .ps{margin:2px 0;font-size:10.5pt}
+  #printarea table{width:100%;border-collapse:collapse;margin-top:12px}
+  #printarea th,#printarea td{border-bottom:1px solid #ccc;padding:4px 6px;text-align:left;font-size:10pt}
+  #printarea th{border-bottom:2px solid #000}
+  #printarea thead{display:table-header-group}
+  #printarea tr{page-break-inside:avoid}
+  #printarea .num{text-align:right;white-space:nowrap}
+}
 .rec{font-size:13px;color:var(--accent);font-weight:600;margin:-4px 0 10px}
 .fcur{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);margin:0 0 10px}
 .pb{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
@@ -79,9 +97,10 @@ button:active,.chip:active,.mini:active,.btn:active{transform:scale(.95);opacity
 input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px;font-family:inherit;-webkit-appearance:none;appearance:none}
 .qopt{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);margin:8px 0 4px}
 .qopt input{width:18px;height:18px;margin:0}
-#pview{position:fixed;inset:0;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding:16px 14px 80px;visibility:hidden;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
-#pview.open{visibility:visible;transform:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+.sheet{position:fixed;inset:0;z-index:50;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--bg);padding:16px 14px 80px;visibility:hidden;transform:translateX(100%);transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s linear .3s}
+.sheet.open{visibility:visible;transform:none;transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
 .pvin{max-width:560px;margin:0 auto}
+.pvin.wide{max-width:720px}
 #main{transition:transform .3s cubic-bezier(.2,.8,.2,1),opacity .3s ease}
 #main.back{transform:translateX(-18%);opacity:.35}
 @keyframes popin{from{opacity:0;transform:scale(.92) translateY(-8px)}to{opacity:1;transform:none}}
@@ -93,7 +112,7 @@ input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);bor
 .cats .bar i.grow{transform-origin:left center;animation:growx .45s cubic-bezier(.2,.8,.2,1)}
 svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .45s cubic-bezier(.2,.8,.2,1)}
 .item.out{opacity:0;transform:translateX(-28px)}
-@media (prefers-reduced-motion:reduce){#pview,#main,#pview.open{transition:none}.item.new,.fadein,.cats .bar i.grow,svg rect.grow{animation:none}.item.out{transform:none}}
+@media (prefers-reduced-motion:reduce){.sheet,#main,.sheet.open{transition:none}.item.new,.fadein,.cats .bar i.grow,svg rect.grow{animation:none}.item.out{transform:none}}
 .pvhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
 .pvhead h2{margin:0;font-size:20px}
 .prow{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
@@ -113,7 +132,6 @@ svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .
   body{max-width:1100px;padding:24px 24px 60px}
   .wrap{display:grid;grid-template-columns:minmax(380px,440px) 1fr;gap:18px;align-items:start}
   .left{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow-y:auto;padding-right:2px}
-  .c-form{order:-1}
   .total{font-size:38px}
 }
 #login{max-width:380px;margin:12vh auto 0;text-align:center}
@@ -138,18 +156,15 @@ svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .
 <div class="wrap">
 <div class="left">
 <div class="card c-sum">
+  <div class="scoperow" style="margin-bottom:8px"><select id="scope" aria-label="範圍"></select></div>
+  <div class="scoperow btnrow"><button class="mini" id="pbtn">專案 ›</button><button class="mini" id="sbtn">統計 ›</button><button class="mini" id="mbtn">更多 ›</button></div>
   <div class="seg" id="curseg" style="margin-bottom:12px;align-self:flex-start;display:inline-flex"><button data-c="TWD">NT$ 台幣</button><button data-c="JPY">¥ 日幣</button></div>
   <div class="month">
     <button id="prev" aria-label="上個月">‹</button>
     <b id="mlabel"></b>
     <button id="next" aria-label="下個月">›</button>
   </div>
-  <div class="scoperow"><select id="scope" aria-label="範圍"></select><button class="mini" id="pbtn">專案管理 ›</button></div>
-  <div class="total"><small id="tsym">本月支出 NT$</small><span id="total">0</span></div>
-  <div class="sub" id="count"></div>
-  <div class="sub" id="split"></div>
-  <div class="pb" id="pbreak" hidden></div>
-  <div class="cats" id="cats"></div>
+  <div class="mtotal" id="mtotal"></div>
 </div>
 
 <div class="card c-form" id="formcard">
@@ -167,41 +182,16 @@ svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .
   <button class="btn" id="save">儲存</button>
   <button class="btn ghost" id="cancel" hidden>取消編輯</button>
 </div>
-
-<div class="card c-trend">
-  <div class="trendhead">
-    <h2>趨勢</h2>
-    <div class="seg"><button id="tm" class="on">每月</button><button id="td">每日</button></div>
-  </div>
-  <div id="trend"></div>
-  <div class="sub" id="trendsub"></div>
-</div>
 </div>
 <div class="right">
 <div class="card c-list">
-  <h2 id="listtitle">明細</h2>
-  <input id="q" type="search" placeholder="搜尋備註或分類(搜全部月份)">
-  <label class="qopt"><input type="checkbox" id="qscope">只搜目前範圍(上方選的專案)</label>
-  <div class="sub" id="qsum" style="margin-bottom:6px"></div>
+  <h2>明細</h2>
   <div id="list"></div>
 </div>
-<div class="card c-backup" id="backup">
-  <h2>備份 / 匯入</h2>
-  <div class="sub" style="margin:0 0 10px">匯出:複製全部帳目與專案。匯入:把舊的備份文字貼在下方,按匯入(相同編號的資料會被覆蓋)。</div>
-  <button class="mini" id="bexp">複製備份資料</button>
-  <textarea id="bbox" hidden readonly rows="4" style="margin:10px 0"></textarea>
-  <div style="margin-top:12px"></div>
-  <textarea id="bin" rows="4" placeholder="在這裡貼上備份文字"></textarea>
-  <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="mini" id="bimp">匯入</button><span class="sub" id="bmsg"></span></div>
-</div>
-<div class="card c-settings">
-  <h2>設定</h2>
-  <label class="qopt" style="margin:0"><input type="checkbox" id="hapt">按下按鈕時的觸覺回饋(震動)</label>
 </div>
 </div>
 </div>
-</div>
-<div id="pview" aria-hidden="true"><div class="pvin">
+<div class="sheet" id="pview" aria-hidden="true"><div class="pvin">
   <div class="pvhead"><button class="mini" id="pback">‹ 返回</button><h2>專案</h2></div>
   <div class="card">
     <h2>新增專案</h2>
@@ -217,8 +207,71 @@ svg rect.grow{transform-box:fill-box;transform-origin:50% 100%;animation:growy .
   </div>
 </div>
 </div>
+<div class="sheet" id="sview" aria-hidden="true"><div class="pvin wide">
+  <div class="pvhead"><button class="mini backbtn">‹ 返回</button><h2>統計</h2></div>
+  <div class="card">
+    <div class="month">
+      <button id="sprev" aria-label="上個月">‹</button>
+      <b id="smlabel"></b>
+      <button id="snext" aria-label="下個月">›</button>
+    </div>
+    <div class="total"><small id="tsym">本月支出 NT$</small><span id="total">0</span></div>
+    <div class="sub" id="count"></div>
+    <div class="sub" id="split"></div>
+    <div class="pb" id="pbreak" hidden></div>
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="card c-trend">
+  <div class="trendhead">
+    <h2>趨勢</h2>
+    <div class="seg"><button id="tm" class="on">每月</button><button id="td">每日</button></div>
+  </div>
+  <div id="trend"></div>
+  <div class="sub" id="trendsub"></div>
+</div>
+  <div class="card">
+    <h2>明細與查詢</h2>
+    <input id="q" type="search" placeholder="搜尋備註或分類(搜全部月份)">
+    <label class="qopt"><input type="checkbox" id="qscope">只搜目前範圍(上方選的專案)</label>
+    <select id="sortsel" style="margin-top:8px" aria-label="排序">
+      <option value="date-desc">排序:時間 新 → 舊</option>
+      <option value="date-asc">排序:時間 舊 → 新</option>
+      <option value="amt-desc">排序:金額 高 → 低</option>
+      <option value="amt-asc">排序:金額 低 → 高</option>
+    </select>
+    <div class="fields" style="margin-top:8px"><input id="amin" type="number" inputmode="decimal" placeholder="最低金額(以上)"><input id="amax" type="number" inputmode="decimal" placeholder="最高金額(以下)"></div>
+    <div class="qrow2"><span class="sub" id="qsum"></span><button class="mini" id="sclear" style="visibility:hidden">清除</button></div>
+    <div id="slist"></div>
+  </div>
+</div></div>
+<div class="sheet" id="mview" aria-hidden="true"><div class="pvin">
+  <div class="pvhead"><button class="mini backbtn">‹ 返回</button><h2>更多</h2></div>
+  <div class="card">
+    <h2>匯出</h2>
+    <div class="chips" id="xrange" style="margin-top:0"><button class="chip on" data-r="all">全部</button><button class="chip" data-r="custom">自訂日期</button></div>
+    <div class="fields" id="xdates" hidden><input id="xfrom" type="date" aria-label="起始日"><input id="xto" type="date" aria-label="結束日"></div>
+    <div class="sub" id="xinfo" style="margin:10px 0"></div>
+    <button class="btn" id="xlsx" style="margin-top:0">下載 Excel(.xlsx)</button>
+    <button class="btn ghost" id="xpdf">列印 / 存成 PDF</button>
+    <div class="sub" id="xmsg" style="margin-top:8px"></div>
+  </div>
+  <div class="card c-backup" id="backup">
+  <h2>備份 / 匯入</h2>
+  <div class="sub" style="margin:0 0 10px">匯出:複製全部帳目與專案。匯入:把舊的備份文字貼在下方,按匯入(相同編號的資料會被覆蓋)。</div>
+  <button class="mini" id="bexp">複製備份資料</button>
+  <textarea id="bbox" hidden readonly rows="4" style="margin:10px 0"></textarea>
+  <div style="margin-top:12px"></div>
+  <textarea id="bin" rows="4" placeholder="在這裡貼上備份文字"></textarea>
+  <div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="mini" id="bimp">匯入</button><span class="sub" id="bmsg"></span></div>
+</div>
+  <div class="card c-settings">
+  <h2>設定</h2>
+  <label class="qopt" style="margin:0"><input type="checkbox" id="hapt">按下按鈕時的觸覺回饋(震動)</label>
+</div>
+</div></div>
 </div>
 <div class="note" id="note"></div>
+<div id="printarea"></div>
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -400,10 +453,11 @@ function render(){
   renderCur();
   const animKey=[cur,curr,scope,tmode,entries.length?1:0].join("|"),animate=animKey!==lastKey;lastKey=animKey;
   renderTrend(animate);
-  $("mlabel").textContent=monthLabel(cur);
+  $("mlabel").textContent=monthLabel(cur);$("smlabel").textContent=monthLabel(cur);
   const list=scoped().filter(e=>(e.date||"").startsWith(cur)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
   const total=list.reduce((s,e)=>s+e.amount,0);
   $("total").textContent=fmt(total);
+  $("mtotal").textContent="本月 "+(scope==="all"?sumText(entries.filter(e=>(e.date||"").startsWith(cur))):sym()+" "+fmt(total));
   const cumul=isProj(scope)?scoped().reduce((s,e)=>s+e.amount,0):0;
   $("count").textContent=(list.length?("共 "+list.length+" 筆"):"")+(isProj(scope)?(list.length?"　":"")+"專案累計 "+sym()+" "+fmt(cumul):"");
   const sp={cash:0,card:0,none:0};list.forEach(e=>{sp[e.pay==="cash"||e.pay==="card"?e.pay:"none"]+=e.amount});
@@ -424,8 +478,9 @@ function render(){
   });
 
   lastList=list;
-  renderDetail(list);
-  for(const id of ["list","cats"]){const el=$(id);el.classList.remove("fadein");if(animate){void el.offsetWidth;el.classList.add("fadein")}}
+  drawMainList();
+  renderStatsList();
+  for(const id of ["list","slist","cats"]){const el=$(id);el.classList.remove("fadein");if(animate){void el.offsetWidth;el.classList.add("fadein")}}
 }
 
 function renderBreak(){
@@ -447,46 +502,61 @@ function renderBreak(){
   });
 }
 
-function renderDetail(monthList){
-  const q=$("q").value.trim().toLowerCase(),searching=q.length>0;
-  $("listtitle").textContent=searching?"搜尋結果":"明細";
-  let list=monthList;
-  if(searching){
-    const base=$("qscope").checked?entries.filter(inScope):entries;
-    list=base.filter(e=>((e.memo||"")+" "+(e.cat||"")).toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0));
-    $("qsum").textContent="共 "+list.length+" 筆　合計 "+sumText(list);
-  }else $("qsum").textContent="";
-  const box=$("list");box.textContent="";
-  if(!list.length){const d=document.createElement("div");d.className="empty";d.textContent=searching?"找不到符合的帳目":"這個月還沒有紀錄";box.appendChild(d);return}
-  const days=[...new Set(list.map(e=>e.date))];
-  days.forEach(day=>{
+function drawList(box,list,o){
+  box.textContent="";
+  if(!list.length){const d=document.createElement("div");d.className="empty";d.textContent=o.empty;box.appendChild(d);return}
+  const dstr=d=>o.year?d.replace(/-/g,"/"):d.slice(5).replace("-","/");
+  const mk=e=>{
+    const it=document.createElement("div");it.className="item"+(e.id===justAdded?" new":"");if(e.id===justAdded)justAdded=null;
+    const dot=document.createElement("span");dot.className="dot";dot.style.background=color(e.cat);
+    const t=document.createElement("div");t.className="t";
+    const a1=document.createElement("div");a1.textContent=e.cat;
+    const a2=document.createElement("div");a2.textContent=[o.flat?dstr(e.date):"",payName(e.pay),(o.showProj?pname(e.project):""),e.memo].filter(Boolean).join(" · ");
+    t.append(a1,a2);
+    const a=document.createElement("span");a.className="a";a.textContent=(o.sym?CURS[ecur(e)].sym+" ":"")+fmt(e.amount);
+    const x=document.createElement("button");x.className="del";x.textContent="×";x.setAttribute("aria-label","刪除");
+    x.onclick=ev=>{ev.stopPropagation();if(x.dataset.s){it.classList.add("out");setTimeout(()=>{store.remove(e.id);if(editing===e.id)resetForm()},200)}else{x.dataset.s=1;x.textContent="確定?";x.style.color="var(--danger)";x.style.fontSize="13px";setTimeout(()=>{delete x.dataset.s;x.textContent="×";x.style.color="";x.style.fontSize=""},2500)}};
+    it.onclick=()=>o.pick(e);
+    it.append(dot,t,a,x);return it;
+  };
+  if(o.flat){list.forEach(e=>box.appendChild(mk(e)));return}
+  [...new Set(list.map(e=>e.date))].forEach(day=>{
     const items=list.filter(e=>e.date===day);
     const h=document.createElement("div");h.className="day";
     const wd="日一二三四五六"[new Date(day+"T00:00:00").getDay()];
-    const l=document.createElement("span");l.textContent=(searching?day.replace(/-/g,"/"):day.slice(5).replace("-","/"))+"(週"+wd+")";
-    const r=document.createElement("span");r.textContent=searching?sumText(items):sym()+" "+fmt(items.reduce((s,e)=>s+e.amount,0));
+    const l=document.createElement("span");l.textContent=dstr(day)+"(週"+wd+")";
+    const r=document.createElement("span");r.textContent=o.sym?sumText(items):sym()+" "+fmt(items.reduce((s,e)=>s+e.amount,0));
     h.append(l,r);box.appendChild(h);
-    items.forEach(e=>{
-      const it=document.createElement("div");it.className="item"+(e.id===justAdded?" new":"");if(e.id===justAdded)justAdded=null;
-      const dot=document.createElement("span");dot.className="dot";dot.style.background=color(e.cat);
-      const t=document.createElement("div");t.className="t";
-      const a1=document.createElement("div");a1.textContent=e.cat;
-      const a2=document.createElement("div");a2.textContent=[payName(e.pay),((scope==="all"||searching)?pname(e.project):""),e.memo].filter(Boolean).join(" · ");
-      t.append(a1,a2);
-      const a=document.createElement("span");a.className="a";a.textContent=(searching?CURS[ecur(e)].sym+" ":"")+fmt(e.amount);
-      const x=document.createElement("button");x.className="del";x.textContent="×";x.setAttribute("aria-label","刪除");
-      x.onclick=ev=>{ev.stopPropagation();if(x.dataset.s){it.classList.add("out");setTimeout(()=>{store.remove(e.id);if(editing===e.id)resetForm()},200)}else{x.dataset.s=1;x.textContent="確定?";x.style.color="var(--danger)";x.style.fontSize="13px";setTimeout(()=>{delete x.dataset.s;x.textContent="×";x.style.color="";x.style.fontSize=""},2500)}};
-      it.onclick=()=>{
-        const m=(e.date||"").slice(0,7);
-        if(searching&&m&&m!==cur){cur=m;render()}
-        startEdit(e);
-      };
-      it.append(dot,t,a,x);box.appendChild(it);
-    });
+    items.forEach(e=>box.appendChild(mk(e)));
   });
 }
-$("q").oninput=()=>renderDetail(lastList);
-$("qscope").onchange=()=>renderDetail(lastList);
+function drawMainList(){
+  drawList($("list"),lastList,{flat:false,year:false,sym:false,showProj:scope==="all",empty:"這個月還沒有紀錄",pick:e=>startEdit(e)});
+}
+function sortList(list,mode){
+  const dd=(a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0);
+  if(mode==="date-asc")return list.sort((a,b)=>-dd(a,b));
+  if(mode==="amt-desc")return list.sort((a,b)=>b.amount-a.amount||dd(a,b));
+  if(mode==="amt-asc")return list.sort((a,b)=>a.amount-b.amount||dd(a,b));
+  return list.sort(dd);
+}
+function renderStatsList(){
+  const q=$("q").value.trim().toLowerCase(),searching=q.length>0;
+  const mn=parseFloat($("amin").value),mx=parseFloat($("amax").value),mode=$("sortsel").value;
+  const filtering=isFinite(mn)||isFinite(mx);
+  const base=searching?($("qscope").checked?entries.filter(inScope):entries):lastList;
+  const list=sortList(base.filter(e=>(!searching||((e.memo||"")+" "+(e.cat||"")).toLowerCase().includes(q))&&(!isFinite(mn)||e.amount>=mn)&&(!isFinite(mx)||e.amount<=mx)),mode);
+  const tot=searching?sumText(list):sym()+" "+fmt(list.reduce((s,e)=>s+e.amount,0));
+  $("qsum").textContent=(searching?"範圍:全部月份":"範圍:本月")+"　共 "+list.length+" 筆　合計 "+tot;
+  $("sclear").style.visibility=(searching||filtering||mode!=="date-desc")?"visible":"hidden";
+  drawList($("slist"),list,{flat:mode.startsWith("amt"),year:searching,sym:searching,showProj:scope==="all"||searching,
+    empty:(searching||filtering)?"找不到符合的帳目":"這個月還沒有紀錄",
+    pick:e=>{const m=(e.date||"").slice(0,7);if(m&&m!==cur){cur=m;render()}closeView();startEdit(e)}});
+}
+["q","amin","amax"].forEach(id=>$(id).oninput=renderStatsList);
+$("qscope").onchange=renderStatsList;
+$("sortsel").onchange=renderStatsList;
+$("sclear").onclick=()=>{$("q").value="";$("amin").value="";$("amax").value="";$("sortsel").value="date-desc";renderStatsList()};
 
 function renderPay(){
   const box=$("paychips");box.textContent="";
@@ -519,20 +589,36 @@ $("proj").onchange=()=>{proj=$("proj").value;LS("expense_proj",proj);fcurUser=nu
 /* 專案畫面 */
 let pushed=false,renamingId=null,delArm=null,delTimer=null;
 const pvOpen=()=>$("pview").classList.contains("open");
-function showProjects(on){
-  const pv=$("pview");
-  if(on){renamingId=null;delArm=null;renderProjects();pv.inert=false;pv.scrollTop=0}
-  else pv.inert=true;
-  pv.classList.toggle("open",on);pv.setAttribute("aria-hidden",on?"false":"true");
-  $("main").classList.toggle("back",on);
-  document.body.style.overflow=on?"hidden":"";
+const SHEETS={projects:"pview",stats:"sview",more:"mview"};
+function showView(name){
+  const id=SHEETS[name]||null;
+  Object.values(SHEETS).forEach(sid=>{
+    const el=$(sid),on=sid===id,was=el.classList.contains("open");
+    if(on&&!was){
+      if(sid==="pview"){renamingId=null;delArm=null;renderProjects()}
+      if(sid==="sview")renderStatsList();
+      if(sid==="mview"){renderExportInfo();loadXLSX().catch(()=>{})}
+      el.scrollTop=0;
+    }
+    el.inert=!on;
+    el.classList.toggle("open",on);el.setAttribute("aria-hidden",on?"false":"true");
+  });
+  $("main").classList.toggle("back",!!id);
+  document.body.style.overflow=id?"hidden":"";
 }
-window.addEventListener("hashchange",()=>showProjects(location.hash==="#projects"));
-$("pbtn").onclick=()=>{pushed=true;location.hash="projects"};
-$("pback").onclick=()=>{
+window.addEventListener("hashchange",()=>showView(location.hash.slice(1)));
+function openView(name){pushed=true;location.hash=name}
+function closeView(){
   if(pushed){pushed=false;history.back()}
-  else{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}showProjects(false)}
-};
+  else{try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}showView("")}
+}
+$("pbtn").onclick=()=>openView("projects");
+$("sbtn").onclick=()=>openView("stats");
+$("mbtn").onclick=()=>openView("more");
+$("pback").onclick=closeView;
+document.querySelectorAll(".backbtn").forEach(b=>b.onclick=closeView);
+$("sprev").onclick=()=>{cur=shift(cur,-1);render()};
+$("snext").onclick=()=>{cur=shift(cur,1);render()};
 function pSums(id){
   const r={TWD:0,JPY:0};
   entries.forEach(e=>{if(id==="all"||(id==="daily"?!pname(e.project):e.project===id))r[ecur(e)]+=e.amount});
@@ -634,6 +720,122 @@ $("bexp").onclick=async()=>{
   try{await navigator.clipboard.writeText(txt);$("bexp").textContent="已複製 ✓"}
   catch(e){$("bexp").textContent="請在下方文字框全選後複製"}
 };
+
+/* ---------- 匯出(Excel / 列印成 PDF) ---------- */
+let xrange="all";
+function loadXLSX(){
+  return new Promise((res,rej)=>{
+    if(window.XLSX)return res();
+    const sc=document.createElement("script");
+    sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+    sc.onload=()=>res();sc.onerror=()=>rej(new Error("load"));
+    document.head.appendChild(sc);
+  });
+}
+function xRows(){
+  let rows=entries.slice();
+  if(xrange==="custom"){
+    const f=$("xfrom").value,t=$("xto").value;
+    if(f)rows=rows.filter(e=>e.date>=f);
+    if(t)rows=rows.filter(e=>e.date<=t);
+  }
+  return rows.sort((a,b)=>a.date.localeCompare(b.date)||(a.ts||0)-(b.ts||0));
+}
+function xBad(){return xrange==="custom"&&$("xfrom").value&&$("xto").value&&$("xfrom").value>$("xto").value}
+function xLabel(){
+  if(xrange!=="custom")return "全部";
+  const f=$("xfrom").value,t=$("xto").value;
+  return (f?f.replace(/-/g,"/"):"最早")+" ~ "+(t?t.replace(/-/g,"/"):"最新");
+}
+function renderExportInfo(){
+  document.querySelectorAll("#xrange .chip").forEach(b=>b.className="chip"+(b.dataset.r===xrange?" on":""));
+  $("xdates").hidden=xrange!=="custom";
+  if(xBad()){$("xinfo").textContent="起始日不能晚於結束日";return}
+  const rows=xRows();
+  $("xinfo").textContent="範圍:"+xLabel()+"　共 "+rows.length+" 筆　"+(rows.length?sumText(rows):"");
+}
+document.querySelectorAll("#xrange .chip").forEach(b=>b.onclick=()=>{xrange=b.dataset.r;renderExportInfo()});
+$("xfrom").onchange=renderExportInfo;$("xto").onchange=renderExportInfo;
+const xmsg=t=>{$("xmsg").textContent=t||""};
+function sheetName(wb,n){
+  n=(n||"工作表").replace(/[\\\/?*\[\]:]/g,"").slice(0,28)||"工作表";
+  let r=n,i=2;while(wb.SheetNames.includes(r))r=n+"("+(i++)+")";
+  return r;
+}
+function buildWorkbook(rows){
+  const X=window.XLSX,wb=X.utils.book_new();
+  const head=["日期","專案","分類","幣別","金額","付款方式","備註"];
+  const rowOf=e=>[e.date,pname(e.project)||"日常",e.cat,CURS[ecur(e)].name,e.amount,payName(e.pay)||"",e.memo||""];
+  const add=(name,list)=>{
+    const aoa=[head,...list.map(rowOf)],t=sumByCur(list);
+    if(t.TWD)aoa.push(["","","合計","台幣",t.TWD,"",""]);
+    if(t.JPY)aoa.push(["","","合計","日幣",t.JPY,"",""]);
+    const ws=X.utils.aoa_to_sheet(aoa);
+    ws["!cols"]=[{wch:12},{wch:14},{wch:10},{wch:8},{wch:12},{wch:10},{wch:32}];
+    X.utils.book_append_sheet(wb,ws,sheetName(wb,name));
+  };
+  add("全部明細",rows);
+  const daily=rows.filter(e=>!pname(e.project));
+  if(daily.length)add("日常",daily);
+  projects.forEach(p=>{const l=rows.filter(e=>e.project===p.id);if(l.length)add(p.name,l)});
+  return wb;
+}
+async function deliverFile(blob,name){
+  try{
+    const file=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return "shared"}
+  }catch(e){if(e&&e.name==="AbortError")return "cancel"}
+  const url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),10000);
+  return "download";
+}
+$("xlsx").onclick=async()=>{
+  xmsg("");
+  if(xBad()){xmsg("起始日不能晚於結束日");return}
+  const rows=xRows();if(!rows.length){xmsg("這個範圍沒有帳目");return}
+  if(!window.XLSX){
+    xmsg("正在載入 Excel 元件…");
+    try{await loadXLSX()}catch(e){xmsg("無法載入 Excel 元件,請確認網路後再試一次");return}
+    xmsg("元件已載入,請再按一次下載");return;
+  }
+  try{
+    const wb=buildWorkbook(rows);
+    const out=window.XLSX.write(wb,{bookType:"xlsx",type:"array"});
+    const blob=new Blob([out],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+    const d=today().replace(/-/g,"");
+    const r=await deliverFile(blob,"記帳_"+(xrange==="custom"?"自訂_":"全部_")+d+".xlsx");
+    xmsg(r==="shared"?"已開啟分享選單,可存到「檔案」":r==="download"?"已開始下載":"");
+  }catch(e){xmsg("匯出失敗:"+(e.message||e))}
+};
+function buildPrint(rows){
+  const box=$("printarea");box.textContent="";
+  const el=(t,txt,c)=>{const x=document.createElement(t);if(txt!=null)x.textContent=txt;if(c)x.className=c;return x};
+  box.appendChild(el("h1","記帳明細"));
+  box.appendChild(el("div","範圍:"+xLabel()+"　共 "+rows.length+" 筆","ps"));
+  box.appendChild(el("div","合計:"+sumText(rows),"ps"));
+  const groups=[["日常",rows.filter(e=>!pname(e.project))],...projects.map(p=>[p.name,rows.filter(e=>e.project===p.id)])].filter(g=>g[1].length);
+  if(groups.some(g=>g[0]!=="日常"))groups.forEach(g=>box.appendChild(el("div","　"+g[0]+":"+sumText(g[1]),"ps")));
+  const tb=el("table"),th=el("thead"),hr=el("tr");
+  ["日期","專案","分類","付款","備註"].forEach(h=>hr.appendChild(el("th",h)));
+  hr.appendChild(el("th","金額","num"));th.appendChild(hr);tb.appendChild(th);
+  const bd=el("tbody");
+  rows.forEach(e=>{
+    const tr=el("tr");
+    [e.date.replace(/-/g,"/"),pname(e.project)||"日常",e.cat,payName(e.pay)||"",e.memo||""].forEach(v=>tr.appendChild(el("td",v)));
+    tr.appendChild(el("td",CURS[ecur(e)].sym+" "+fmt(e.amount),"num"));
+    bd.appendChild(tr);
+  });
+  tb.appendChild(bd);box.appendChild(tb);
+}
+$("xpdf").onclick=()=>{
+  xmsg("");
+  if(xBad()){xmsg("起始日不能晚於結束日");return}
+  const rows=xRows();if(!rows.length){xmsg("這個範圍沒有帳目");return}
+  buildPrint(rows);
+  setTimeout(()=>{try{window.print()}catch(e){xmsg("這個環境無法列印,請改用 Safari 開啟後再試")}},60);
+};
+
 /* 觸覺回饋:Android 用震動 API;iPhone Safari 用隱藏開關的取巧做法(iPad 沒有震動馬達) */
 const hx=(()=>{
   try{
@@ -654,8 +856,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest&&e.target.closest("button,.chip,.item,.prow,.seg button"))haptic();
 },true);
 renderChips();renderScope();resetForm();render();
-$("pview").inert=true;
-showProjects(location.hash==="#projects");
+showView(location.hash.slice(1));
 $("bimp").onclick=async()=>{
   if(!curCol)return;
   let data;try{data=JSON.parse($("bin").value)}catch(e){$("bmsg").textContent="格式不正確,請貼上完整的備份文字";return}
